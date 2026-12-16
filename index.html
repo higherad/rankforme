@@ -358,8 +358,7 @@ const dTxt=d=>d===-999?'(이탈)':d>0?`(▲${d})`:d<0?`(▼${-d})`:'(-)';
 /* ===== 가짜 조회 엔진 (실서비스는 서버에서 네이버 조회) ===== */
 const POOL={
   place:['미담정','숯불대장','한우명가 본점','온기식당','소담채','청담돈','육풍','다래헌','봉피양','연남고깃집','소고기살롱','진미식당'],
-  shop:['코멧 경량 캠핑체어','헬리녹스 체어원','캠프타운 릴렉스','로티캠프 폴딩','노르디스크 체어','지프 캠핑의자','모비가든 체어','버팔로 체어'],
-  blog:['솔직후기','BEST 7 총정리','내돈내산 후기','웨이팅 꿀팁','현지인 추천','가성비 정리','데이트 코스','주차 정보']};
+  shop:['코멧 경량 캠핑체어','헬리녹스 체어원','캠프타운 릴렉스','로티캠프 폴딩','노르디스크 체어','지프 캠핑의자','모비가든 체어','버팔로 체어']};
 function fakeRank(type,kw,name){const h=hash(type+kw+name);return h%10===0?null:h%Math.min(60,TYPES[type].max)+1}
 const BLOG_T=['솔직후기','BEST 7 총정리','내돈내산 후기','웨이팅 꿀팁','현지인 추천','가성비 정리','데이트 코스','주차 정보'];
 function topList(it,n=10){
@@ -464,9 +463,9 @@ function itemCard(it){
 /* ===== 렌더링 ===== */
 function render(){
   applyTheme();
-  const cur=ALL.find(x=>x.k===curKey()),key=curKey(),cg=curGroup(),wide=innerWidth>=900; // 메뉴는 PC·모바일 모두 하단 탭
+  const key=curKey(),cur=ALL.find(x=>x.k===key),cg=curGroup(),g=TREE.find(t=>t.k===cg),wide=innerWidth>=900; // 메뉴는 PC·모바일 모두 하단 탭
   const titles={home:'',mytrack:'내 추적 목록',notes:'전달된 기획',more:'설정',plan:'요금제',menuedit:'메뉴 · 홈 편집',spec:'기획서'};
-  const setScr=['more','menuedit','notes','plan','mytrack','spec'].includes(route)||!!TREE.find(t=>t.k===cg)?.set; // 설정 화면들은 로고 대신 제목
+  const setScr=['more','menuedit','notes','plan','mytrack','spec'].includes(route)||!!g?.set; // 설정 화면들은 로고 대신 제목
   $('#title').innerHTML=!setScr?'<span class="row" style="gap:8px;cursor:pointer" onclick="go(&quot;home&quot;)"><img src="icon-192.png" alt="" width="30" height="30" style="border-radius:8px"><span class="logo">랭포미</span><span class="tiny muted" style="font-weight:600;align-self:flex-end;padding-bottom:3px">RankForMe</span></span>':(cur?'':titles[route]||''); // 메뉴 화면은 활성 메뉴 표시로 충분해 제목 생략
   $('#planBadge').textContent=S.plan==='free'?'FREE':S.plan.toUpperCase();$('#planBadge').className='plan-badge'+(S.plan!=='free'?' pro':'');
   $('#bellIco').innerHTML=ic('bell');const un=S.inbox.filter(n=>!n.read).length;$('#bellDot').hidden=!un;$('#bellDot').textContent=un;
@@ -477,11 +476,10 @@ function render(){
     const dn=g?S.items.filter(i=>canSee(i)&&g.items.some(x=>x.k===(i.menu||i.type))).length:0; // 탭 배지 = 이 메뉴에 등록된 키워드 수
     return `<button class="${act(k)?'on':''}" title="${g?g.g:'홈'}" onclick="${g?`openGroup('${k}')`:"go('home')"}" style="position:relative">${dn?`<span class="nbadge" title="등록된 키워드 ${dn}개">${dn}</span>`:''}${ic(MENUS[k][1])}<span class="lbl">${MENUS[k][0]}</span></button>`};
   $('#nav').innerHTML=shown.map(btn).join('')+
-    `<button class="${['more','menuedit','plan','notes'].includes(route)||TREE.find(t=>t.k===cg)?.set?'on':''}" title="설정" onclick="go('more')">${ic('gear')}<span class="lbl">설정</span></button>`;
+    `<button class="${['more','menuedit','plan','notes'].includes(route)||g?.set?'on':''}" title="설정" onclick="go('more')">${ic('gear')}<span class="lbl">설정</span></button>`;
   if(route==='ai'&&$('#aiBox'))aiPanel(); // AI 비서 메뉴로 오면 위젯은 닫음(같은 대화)
   if(!$('#aiBox'))$('#fabIco').innerHTML=ic('spark',20);$('#menuIco').innerHTML=ic('menu');$('#fab').style.display=S.fab&&route!=='ai'?'':'none';
   const f={home:renderHome,place:()=>renderList('place'),shop:()=>renderList('shop'),blog:()=>renderList('blog'),alert:renderAlert,ai:renderAI,more:renderMore,plan:renderPlan,menuedit:renderMenuEdit,spec:renderSpec,m:renderStub,notes:renderNotes,mytrack:renderMyTrack,once:renderOnce}[route]||renderHome;
-  const g=TREE.find(t=>t.k===cg);
   const inSet=['menuedit','notes','plan','mytrack','spec'].includes(route)||!!g?.set;
   document.body.classList.toggle('viewonly',VIEW!=null&&TEAM[VIEW].role==='보기');
   $('#main').innerHTML=(VIEW!=null?`<div class="dropbar" style="background:var(--pri-soft);border-color:var(--pri)"><span class="grow small"><b>${esc(TEAM[VIEW].n)}</b> 계정으로 보는 중 · ${TEAM[VIEW].role} · ${TEAM[VIEW].groups.includes('전체')?'전체 그룹':TEAM[VIEW].groups.map(esc).join(', ')}</span><button class="btn sm" onclick="VIEW=null;render()">원래대로</button></div>`:'')+(inSet?`<button class="btn ghost sm" style="margin-bottom:10px" onclick="go('more')">← 설정</button>`:'')+(g&&vis(g).length>1&&!g.set?`<div class="subtabs">${vis(g).map((it,i,a)=>(i&&secH(a,i)?`<i class="sth" title="${secH(a,i)}"></i>`:'')+`<button class="${key===it.k?'on':''}" onclick="openMenu('${it.k}')">${it.t}${lockTag(it.k)}</button>`).join('')}</div>`:'')+(cur&&route!=='m'?pageHead(cur):'')+f();
@@ -537,8 +535,7 @@ function volSheet(kw,type){const v=volData(kw,type);
 /* --- 홈 --- */
 let qType='place';
 function renderHome(){
-  const its=S.items.filter(canSee),ups=its.filter(i=>delta(i)>0).length,downs=its.filter(i=>delta(i)<0).length,w=S.widgets;
-  const d=new Date(),P={};let h='';
+  const its=S.items.filter(canSee),w=S.widgets,P={};let h;
   if(w.summary)P.summary=summaryCard();
   if(w.fav){const fv=its.filter(i=>i.fav);P.fav=`<div class="card"><h3><span style="color:#f5b400">★</span> 즐겨찾기</h3>${fv.length?fv.map(itemCard).join(''):'<div class="muted small">키워드 상세에서 ☆를 눌러 추가하세요</div>'}</div>`}
   if(w.next){const n=nextFire();P.next=`<div class="card" onclick="go('alert')" style="cursor:pointer"><h3>${ic('bell',18)} 다음 순위 알림<span class="more">관리 ›</span></h3>
@@ -1361,8 +1358,7 @@ const CFG={
     view:(res,v,k)=>{if(!res.list.some(x=>x.kw===KVT.kw))KVT.kw=res.list[0]?.kw;
       const tabs=`<div class="seg" style="margin-bottom:14px">${['검색량','월별 추이'].map(t=>`<button class="${KVT.tab===t?'on':''}" onclick="KVT.tab='${t}';render()">${t}</button>`).join('')}</div>`;
       if(KVT.tab==='월별 추이')return `<div class="card">${tabs}<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${res.list.map((x,i)=>`<button class="chip ${x.kw===KVT.kw?'on':''}" onclick="KVT.kw=AN.k_volume.res.list[${i}].kw;render()">${esc(x.kw)}</button>`).join('')}</div>${KVT.kw?volTrend(KVT.kw):''}</div>`;
-      return `<div class="card">${tabs}<div class="row" style="margin-bottom:12px;gap:6px;flex-wrap:wrap"><h3 class="grow" style="margin:0;white-space:nowrap">조회한 키워드 <span class="tiny muted" style="font-weight:500">${res.list.length}개</span></h3><button class="btn sub sm" onclick="const s=[...document.querySelectorAll('#anRes input.sel:checked')].map(e=>e.dataset.kw);if(!s.length)return toast('복사할 키워드를 선택하세요');navigator.clipboard.writeText(s.join('
-')).then(()=>toast(s.length+'개 키워드를 복사했어요'))">선택 키워드 복사</button>${xlsxBtn(k)}</div>
+      return `<div class="card">${tabs}<div class="row" style="margin-bottom:12px;gap:6px;flex-wrap:wrap"><h3 class="grow" style="margin:0;white-space:nowrap">조회한 키워드 <span class="tiny muted" style="font-weight:500">${res.list.length}개</span></h3><button class="btn sub sm" onclick="selCopy()">선택 키워드 복사</button>${xlsxBtn(k)}</div>
       ${T([allChk,'키워드','PC','모바일','합계','클릭 PC','클릭 모바일','경쟁도','조회일'],res.list.map(x=>[`<input type="checkbox" class="sel" data-kw="${esc(x.kw)}">`,`<b>${esc(x.kw)}</b>`,fmtN(x.pc),fmtN(x.mo),`<b>${fmtN(x.sum)}</b>`,x.cpc,x.cmo,x.comp,x.at]))}</div>`},
     csv:res=>[['키워드','PC','모바일','합계','월평균클릭 PC','월평균클릭 모바일','경쟁도','조회일'],...res.list.map(x=>[x.kw,x.pc,x.mo,x.sum,x.cpc,x.cmo,x.comp,x.at])]},
 
@@ -1586,9 +1582,9 @@ const CHAN={place:'네이버 플레이스(지도) 검색 결과',shop:'네이버
   b_infl:'네이버 인플루언서 탭',b_clip:'네이버 클립 탭',b_kin:'네이버 지식iN 탭',b_cafe:'네이버 카페 탭',b_block:'통합검색 스마트블록 영역',b_pop:'통합검색 인기글 영역',k_web:'네이버 웹사이트 탭',sn_insta:'인스타그램 해시태그 인기·최근 피드',
   k_total:'네이버 통합검색 첫 화면 전체 영역'};
 const METRIC={place:'방문자리뷰·블로그리뷰·저장 수·카테고리',shop:'가격·리뷰 수·판매처',blog:'블로그명·작성일·댓글·공감'};
-function trkLogic(k){const type=TRK[k]?.type||k,max=(TRK[k]?.info||CHECK_INFO[type]).match(/(\d+)위/);
+function trkLogic(k){const type=TRK[k]?.type||k,info=TRK[k]?.info||CHECK_INFO[type],max=info.match(/(\d+)위/);
   return [`등록: 키워드 + 대상 URL을 저장할 때 URL에서 고유 ID(플레이스 ID·상품 번호·글 번호)를 뽑아 대상으로 삼아요 — 이름이 바뀌어도 같은 대상으로 추적돼요.`,
-    `수집: 서버가 정해진 시각(${(TRK[k]?.info||CHECK_INFO[type]).split(' · ')[0]})에 ${CHAN[k]||CHAN[type]}를 키워드로 검색해 ${max?max[1]+'위':'정해진 순위'}까지 차례로 읽고, 대상 ID가 나온 위치를 순위로 저장해요. 끝까지 없으면 "순위 밖".`,
+    `수집: 서버가 정해진 시각(${info.split(' · ')[0]})에 ${CHAN[k]||CHAN[type]}를 키워드로 검색해 ${max?max[1]+'위':'정해진 순위'}까지 차례로 읽고, 대상 ID가 나온 위치를 순위로 저장해요. 끝까지 없으면 "순위 밖".`,
     `함께 저장: 그때 화면에 보이는 ${METRIC[type]}를 같이 기록해 날짜별 추이와 상위 경쟁 비교에 써요.`,
     `변동 계산: 어제 순위와 비교해 상승·하락·이탈을 표시하고, 알림 예약 조건(하락·N위 밖 등)에 맞으면 설정한 시간에 앱·카톡·문자로 보내요.`,
     `재조회: 버튼을 누르면 위 수집을 그 자리에서 한 번 더 실행해요(무료 요금제는 광고 뒤 결과).`]}
@@ -2099,21 +2095,12 @@ function onboardDone(t){const type=OB.ind==='쇼핑몰'?'shop':'place',u=parseUr
   S.schedules.push({id:uid(),name:'매일 순위 알림',type:'all',ids:[it.id],times:[t],days:[0,1,2,3,4,5,6],cond:'always',th:10,ch:{push:true,kakao:false,sms:false},on:true});
   TODO_OFF=true;closeSheet();render();toast(`준비 끝! 매일 ${t}에 "${OB.k}" 순위를 알려드려요`)}
 
-/* 예시 데이터 전환: 업종 · 사용자 유형 */
+/* 업종별 예시 키워드·업체 */
 const IND={'음식점':[['강남 맛집','홍길동 숯불갈비'],['강남역 고기집','홍길동 숯불갈비'],['역삼 회식','홍길동 숯불갈비'],['신논현 파스타','라구앤코'],['선릉 점심','봄날 브런치']],
   '병원·피부과':[['강남 피부과','청담 맑은피부과'],['리프팅 잘하는 곳','청담 맑은피부과'],['강남역 여드름','미소피부과'],['논현 보톡스','미소피부과'],['신사 레이저','라인클리닉']],
   '미용':[['강남 미용실','헤어하이 강남점'],['강남역 펌','헤어하이 강남점'],['논현 네일','네일하우스 강남점'],['신논현 속눈썹','래쉬룸'],['역삼 헤드스파','헤어하이 강남점']],
   '숙박':[['가평 펜션','가평 리버뷰 풀빌라'],['청평 독채','하이어 스테이'],['홍천 풀빌라','숲속의 아침 펜션'],['가평 글램핑','하이어 글램핑'],['춘천 숙소','하이어 스테이']],
   '쇼핑몰':[['캠핑의자','하이어 초경량 캠핑의자'],['접이식 테이블','하이어 폴딩테이블'],['캠핑 랜턴','하이어 LED 랜턴'],['타프','하이어 헥사 타프'],['아이스박스','하이어 쿨러 25L']]};
-let DEMO_IND='음식점',DEMO_USER='자영업자';
-function reseedDemo(){const list=IND[DEMO_IND],type=DEMO_IND==='쇼핑몰'?'shop':'place',agency=DEMO_USER==='대행사';
-  S.items=S.items.filter(i=>i.menu||i.type!==type);
-  sd=hash(DEMO_IND+DEMO_USER)%9999+3;
-  const add=list.map(([k,n],i)=>mkItem(type,k,agency?n:list[0][1],1e9+i,[3,7,12,2,null][i],agency?'광고주'+'ABCDE'[i]:'내 매장'));
-  if(agency)add.push(...list.map(([k,n],i)=>mkItem(type,k+' 추천',n,2e9+i,[5,18,1,9,24][i],'광고주'+'ABCDE'[i])));
-  add[1].history[29]=Math.min(TYPES[type].max,(add[1].history[28]||10)+8);   // 문제 상황 예시: 크게 하락
-  add[0].fav=true;add[0].goal=3;add[2].goal=5;
-  S.items.unshift(...add);MG.proj=null;render();toast(`예시를 ${DEMO_IND} · ${DEMO_USER}로 바꿨어요`)}
 
 /* 넓은 표는 모바일에서 카드로 */
 const _T=T;
