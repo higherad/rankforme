@@ -247,6 +247,8 @@ body.viewonly button[onclick^=addForm],body.viewonly button[title='엑셀 일괄
 .locked .app,.locked #nav,.locked #fab,.live #planBadge,.live .menubtn,.live header [onclick^="tour"],.live header [onclick*="inbox"],.live .phead,.live [title="엑셀 일괄 등록"],.live [onclick="aiPanel()"]{display:none!important}
 #login{width:min(360px,calc(100vw - 32px));margin:14vh auto 0;padding:26px 22px}
 </style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="live.css">
 </head>
 <body>
 <div class="app">
@@ -389,7 +391,7 @@ function sheet(html,keep){const old=keep&&document.querySelector('.sheet');if(ol
 function closeSheet(){document.querySelectorAll('.bd,.sheet').forEach(e=>e.remove())}
 function applyTheme(){const dark=S.theme==='dark'||(S.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme=dark?'dark':'light';document.querySelector('meta[name=theme-color]').content=dark?'#0e1118':'#3b5bfd'}
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>applyTheme());
 
 /* 무료 플랜: 조회 결과 전에 광고 → 닫으면 결과 표시 */
 /* AI 기능(AI 분석·조합기 AI 자동 생성·리뷰 AI 답글·카톡 챗봇)은 BIZ 전용: 메뉴는 BIZ_MENUS, 메뉴 안 AI 버튼은 bizOnly. AI 비서는 등급별 하루 질문 수(AI_DAY) */
@@ -493,7 +495,7 @@ function render(){
   if(g&&vis(g).length>1)$('.subtabs .on')?.scrollIntoView({inline:'center',block:'nearest'});
   if(route==='ai'){scrollChat();$('#aiInput')?.focus({preventScroll:true})}
 }
-matchMedia('(min-width:900px)').addEventListener('change',render);
+matchMedia('(min-width:900px)').addEventListener('change',()=>render());
 
 
 /* --- 홈: 공지 + 네이버 공지 모아보기 (기획용 예시 데이터 — 실제 수집 안 함) --- */
