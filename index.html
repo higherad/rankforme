@@ -11,8 +11,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
-// 웹에서는 로그인 전까지 화면을 숨김(live.js가 풂). 비밀번호를 넣는 화면이라 https로만 엶
-if(location.protocol==='http:'&&!/^(localhost|127\.0\.0\.1)$/.test(location.hostname))location.replace('https:'+location.href.slice(5));
+// 웹에서는 로그인 전까지 화면을 숨김(live.js가 풂). https로 넘기기는 GitHub Pages의 Enforce HTTPS가 맡음
 if(location.protocol!=='file:')document.documentElement.classList.add('locked');
 </script>
 <title>랭포미 RankForMe - 순위 조회</title>
