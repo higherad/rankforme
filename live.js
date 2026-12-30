@@ -147,7 +147,7 @@ function loginForm(msg=''){
   el.onsubmit=async e=>{e.preventDefault();const b=el.querySelector('button'),err=el.querySelector('[role=alert]');b.disabled=true;err.textContent='';
     const id=$('#lId').value.trim();
     try{await signInWithEmailAndPassword(auth,id.includes('@')?id:id+'@higherad.app',$('#lPw').value)}
-    catch(x){b.disabled=false;err.textContent={'auth/too-many-requests':'여러 번 틀려 잠시 막혔어요. 잠시 후 다시 해주세요','auth/network-request-failed':'인터넷 연결을 확인해 주세요'}[x.code]||'아이디나 비밀번호가 맞지 않아요'}};
+    catch(x){b.disabled=false;err.textContent={'auth/too-many-requests':'여러 번 틀려 잠시 막혔어요. 잠시 후 다시 해주세요','auth/network-request-failed':'인터넷 연결을 확인해 주세요'}[x.code]||(/invalid-(credential|email|login)|wrong-password|user-not-found/.test(x.code)?'아이디나 비밀번호가 맞지 않아요':`로그인 서버 오류예요 (${x.code||x.message})`)}};
   document.body.append(el);$('#lId').focus()}
 let started=false;
 onAuthStateChanged(auth,async u=>{
