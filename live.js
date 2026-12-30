@@ -47,14 +47,14 @@ const live={
   howHtml:()=>'',
   tour(){},
   renderHome(){const fav=S.items.filter(i=>i.fav),bad=S.items.filter(i=>i.inf.err);
-    return pcCard()+(S.items.length?'':`<div class="card"><h3>시작하기</h3><div class="small muted" style="margin-bottom:12px">키워드를 등록하면 바로 조회하고, 플레이스는 매일 14시, 쇼핑은 4시간마다 자동으로 기록해요.</div>
+    return pcCard()+(S.items.length?'':`<div class="card"><h3>시작하기</h3><div class="small muted" style="margin-bottom:12px">키워드를 등록하면 바로 조회하고, 플레이스는 매일 14시, 쇼핑은 매일 12시에 자동으로 기록해요.</div>
         <div class="row"><button class="btn grow" onclick="addForm('place')">플레이스 등록</button><button class="btn sub grow" onclick="addForm('shop')">쇼핑 등록</button></div></div>`)
       +(bad.length?`<div class="card"><h3>확인이 필요한 키워드</h3>${bad.map(itemCard).join('')}</div>`:'')
       +(S.items.length?summaryCard():'')+(fav.length?`<div class="card"><h3><span style="color:#f5b400">★</span> 즐겨찾기</h3>${fav.map(itemCard).join('')}</div>`:'')},
   renderMore:()=>pcCard()+`<div class="card"><h3>설정</h3>
       <button class="listlink" onclick="cycleTheme()"><span class="grow">화면 테마</span><span class="small muted">${{auto:'시스템',light:'라이트',dark:'다크'}[S.theme]}</span></button>
       <button class="listlink" onclick="rfmLogout()"><span class="grow">로그아웃</span><span class="small muted">admin</span></button></div>
-    <div class="small muted" style="padding:0 4px;line-height:1.7">플레이스는 300위까지, 쇼핑은 4시간마다 보통 40~60위까지, 거기 없으면 하루 한 번 500위까지 확인해요. 범위를 벗어나면 "40위 밖"처럼 확인한 끝 순위를 보여줘요.</div>`,
+    <div class="small muted" style="padding:0 4px;line-height:1.7">플레이스는 300위까지, 쇼핑은 보통 40~60위까지, 거기 없으면 하루 한 번 500위까지 확인해요. 범위를 벗어나면 "40위 밖"처럼 확인한 끝 순위를 보여줘요.</div>`,
   itemCard(i){const st=state(i),x=i.last;
     return `<div class="item" onclick="openItem('${i.id}')"><div class="rk">${x?.r?`<b>${x.r}</b><small>위</small>`:`<span class="out">${x?x.d+'위<br>밖':'-'}</span>`}</div>
       <div class="grow" style="min-width:0"><div class="kw">${i.fav?'<span style="color:#f5b400">★</span> ':''}${esc(i.keyword)}</div>
@@ -133,7 +133,7 @@ function start(){
   TREE.splice(0,TREE.length,...TREE.filter(g=>keep.includes(g.k)).map(g=>({...g,items:g.items.filter(x=>x.k===g.k)})));
   ALL.splice(0,ALL.length,...ALL.filter(x=>keep.includes(x.k)));
   Object.keys(MENUS).forEach(k=>k==='home'||keep.includes(k)||delete MENUS[k]);
-  Object.assign(CHECK_INFO,{place:'매일 14시 자동 조회 · 300위까지',shop:'4시간마다 자동 조회(0·4·8·12·16·20시 5분) · 없으면 하루 한 번 500위까지'});
+  Object.assign(CHECK_INFO,{place:'매일 14시 자동 조회 · 300위까지',shop:'매일 12시 자동 조회 · 500위까지'});
   S={...S,items:[],schedules:[],inbox:[],shortcuts:[],plan:'biz',fab:false,menus:['home',...keep].map(k=>({k,on:true}))};
   document.documentElement.classList.add('live');document.documentElement.classList.remove('locked');$('#login')?.remove();
   const fail=()=>toast('데이터를 불러오지 못했어요. 새로고침해 주세요');
