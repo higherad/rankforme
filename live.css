@@ -1,7 +1,7 @@
 /* 실사용 화면(live.js) 전용 — 색은 순위 변동에만: 빨강=오름, 파랑=내림. 버튼·탭은 먹색 */
 html.live,html.locked{--bg:#fff;--card:#fff;--tint:#f1f4f7;--pri-soft:#e6ebf1;--line:#dde3ea;--text:#1c2636;--sub:#566173;--pri:#1c2636;--up:#cf2436;--down:#1f5fd0;--upt:#fdecee;--downt:#e8f0fd;--shadow:none}
 html.live[data-theme=dark],html.locked[data-theme=dark]{--bg:#18202c;--card:#18202c;--tint:#212b39;--pri-soft:#2e3a4b;--line:#334053;--text:#eef2f7;--sub:#a5b0c0;--pri:#eef2f7;--up:#ff858c;--down:#86b0ff;--upt:#43292f;--downt:#243a5e}
-.live body,.locked body{font-family:"IBM Plex Sans KR","Malgun Gothic",sans-serif;line-height:1.45;letter-spacing:0;word-break:keep-all}
+.live body,.locked body{line-height:1.45;word-break:keep-all}
 .live .btn,.locked .btn{color:var(--bg);border-radius:8px;font-weight:600}
 .live .btn.sub{background:var(--pri-soft);color:var(--text)}
 .live .btn.ghost{color:var(--text)}
@@ -10,15 +10,18 @@ html.live[data-theme=dark],html.locked[data-theme=dark]{--bg:#18202c;--card:#182
 .live .toast{background:var(--text);color:var(--bg)}
 .live :focus-visible{outline:2px solid var(--text);outline-offset:2px}
 #login{border:1px solid var(--line)}
-.locked .logo{font-size:20px;font-weight:600;letter-spacing:-.03em}
+.live .logo,.locked .logo{font-size:20px;font-weight:800;color:#3b5bfd}
+[data-theme=dark] .logo{color:#6d86ff}
 .live .ctip[hidden]{display:none}
 .live #fab{display:none!important}
-.live .n{font-family:"Barlow Semi Condensed","IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums}
+.live .n{font-variant-numeric:tabular-nums}
 .live .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 
 /* 머리글·탭 */
 .live header.top{position:static;gap:8px 20px;padding:calc(12px + env(safe-area-inset-top)) clamp(16px,2.8vw,40px) 12px;background:var(--bg);backdrop-filter:none;border-bottom:1px solid var(--line)}
-.live .brand{font-size:20px;font-weight:600;letter-spacing:-.03em;height:44px}
+.live .brand{display:flex;align-items:center;gap:8px;height:44px}
+.live .brand img{border-radius:8px}
+.live .brand small{align-self:flex-end;padding-bottom:12px;font-size:11px;font-weight:600;color:var(--sub)}
 .live .tabs{display:flex;gap:4px}
 .live .tab{height:44px;padding:0 12px;border-radius:8px;color:var(--sub);white-space:nowrap}
 .live .tab:hover{color:var(--text)}
@@ -54,7 +57,8 @@ html.live[data-theme=dark],html.locked[data-theme=dark]{--bg:#18202c;--card:#182
 .live .kwb b,.live .kwb span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .live .kwb b,.live .m b{font-weight:600}
 .live .kwb span{font-size:13px;color:var(--sub)}
-.live .big{font-family:"Barlow Semi Condensed","IBM Plex Sans KR",sans-serif;font-variant-numeric:tabular-nums;font-size:30px;line-height:1;font-weight:600;color:var(--sub)}
+.live .big{font-variant-numeric:tabular-nums;font-size:30px;line-height:1;font-weight:600;color:var(--sub)}
+.live .big,.live .huge b{letter-spacing:-.05em}
 .live .big.t{color:var(--text)}
 .live .big.o{font-size:15px;line-height:1.25}
 .live .tbl .c{padding:7px 2px}

@@ -1,5 +1,5 @@
 /* 순위 비교 계산(화면 없음) — 기록 한 칸 = {r 순위(0=범위 밖), d 확인한 끝 순위, rv 리뷰} 또는 undefined(그날 기록 없음)
-   확인: node report.test.mjs */
+   확인: node memory/report.test.mjs */
 export const OUT=-999,IN=999; // 범위 밖으로 이탈 / 범위 밖에서 진입
 // a → b로 몇 계단 올랐나. 한쪽이 범위 밖이면, 그날 확인한 범위가 상대 순위보다 얕을 때는 알 수 없어 0
 export const move=(a,b)=>!a||!b||(!a.r&&!b.r)?0:a.r&&b.r?a.r-b.r:a.r?(b.d>=a.r?OUT:0):(a.d>=b.r?IN:0);

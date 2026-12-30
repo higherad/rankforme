@@ -144,7 +144,7 @@ const live={
     applyTheme();const dark=document.documentElement.dataset.theme==='dark';$('meta[name=theme-color]').content=dark?'#18202c':'#ffffff';
     const m=$('#main'),f=document.activeElement?.dataset?.f,pos=[...m.querySelectorAll('[data-s]')].map(e=>[e.dataset.s,e.scrollLeft,e.scrollTop]); // 다시 그려도 스크롤·포커스 유지
     const [bad,txt]=pcState(),t=route==='shop'?'shop':'place',tabs=VIEWS.map(([k,l])=>[k,l+(k==='report'?'':` ${ofType(k).length}`)]);
-    $('header.top').innerHTML=`<button class="brand" onclick="go('place')">랭포미</button><nav class="tabs" aria-label="메뉴">${btns(tabs,route,'v','go')}</nav>
+    $('header.top').innerHTML=`<button class="brand" onclick="go('place')"><img src="icon-192.png" alt="" width="30" height="30"><span class="logo">랭포미</span><small>RankForMe</small></button><nav class="tabs" aria-label="메뉴">${btns(tabs,route,'v','go')}</nav>
       <span class="stat">${bad?'':RAW.status?.left?txt:WHEN[route]||''}</span><button class="tab tt" data-f="tt" onclick="flipTheme()">${dark?'밝게 보기':'어둡게 보기'}</button>
       <button class="tab ${route==='more'?'on':''}" data-f="more" onclick="go('more')">설정</button><button class="btn add" data-f="add" onclick="addForm('${t}')">키워드 등록</button>`;
     $('#nav').innerHTML=VIEWS.map(([k,l])=>`<button class="${k===route?'on':''}" data-f="n${k}" onclick="go('${k}')">${l}</button>`).join('')+`<button class="add" data-f="nadd" onclick="addForm('${t}')">등록</button>`;
