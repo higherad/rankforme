@@ -1,7 +1,7 @@
 /* 실사용 모드: 로그인하면 index.html의 예시 데이터를 RTDB rfm/의 실제 순위로 바꾸고, 실제로 되는 메뉴(홈·플레이스·쇼핑·설정)만 남긴다.
    순위 조회는 알림 PC의 local_macro/Naver/랭포미 수집/collect.py가 함 — 이 화면은 등록·표시만.
    파일로 직접 열면(file:) 이 스크립트가 안 돌아 예전 기획 화면 그대로 보임
-   rfm/ items{type,keyword,url,name,group,memo,fav,goal,created} · info{name,cat,mall,mid,pc,mo,top,err,at} · ranks/{날짜}/{id}{r 순위(0=밖),d 확인한 끝 순위,rv,bl,sv,pr} · req · done · status */
+   rfm/ items{type,keyword,url,name,group,memo,fav,goal,created} · info{name,cat,mall,mid,pc,mo,top,err,at} · ranks/{날짜}/{id}{r 순위(0=밖),d 확인한 끝 순위,rv,bl,sv,pr, t{HHMM: 순위} 쇼핑만} · req(조회 요청 — 수집 PC가 바로 받음) · done(마지막 조회 ms) · status */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js';
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js';
 import {getDatabase,ref,query,orderByKey,startAt,onValue,update,push} from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js';
@@ -29,13 +29,14 @@ function refresh(){build();
   if(document.activeElement?.closest('#main input'))return; // 검색어 입력 중이면 다음에 그림
   render()}
 const rankTxt=x=>x?x.r?x.r+'위':x.d+'위 밖':'-';
+const times=x=>{const t=Object.entries(x.t||{}).sort();return t.length>1?`<div class="tiny muted">${t.map(([h,r])=>`${esc(h.slice(0,2)+':'+h.slice(2))} ${r?+r+'위':'밖'}`).join('<br>')}</div>`:''}; // 쇼핑: 그날 조회한 시각마다
 const state=i=>RAW.req[i.id]?'조회 대기 중':i.inf.err?esc(i.inf.err):i.last?'':'첫 조회 대기 중';
 const naverUrl=i=>i.type==='place'?(/^\d+$/.test(i.mid)?'https://m.place.naver.com/place/'+i.mid:''):/^https:\/\//.test(i.url)?i.url:'';
 function pcState(){const s=RAW.status,min=s?.at?Math.floor((Date.now()-s.at)/6e4):null;
   if(min==null)return ['down','수집 PC 연결 전이에요. 알림 PC에서 설치.bat을 한 번 실행해 주세요'];
   if(min>20)return ['up',`수집 PC가 ${min>=1440?Math.floor(min/1440)+'일':min>=60?Math.floor(min/60)+'시간':min+'분'}째 응답이 없어요. 알림 PC가 켜져 있는지 확인해 주세요`];
   if(s.until>Date.now())return ['up',`${esc(s.err)} (${new Date(s.until).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 이후)`];
-  return ['',s.left?`조회 중 · ${s.left}개 남음`:'정상 · 매일 14시부터 자동 기록']}
+  return ['',s.left?`조회 중 · ${s.left}개 남음`:'정상']}
 const pcCard=()=>{const [c,t]=pcState();return `<div class="card"><div class="row small"><b style="flex:none">수집 PC</b><span class="grow ${c}">${t}</span><span class="muted" style="flex:none">${S.items.length} / ${LIMIT}개</span></div></div>`};
 
 /* --- 화면(같은 이름의 index.html 함수를 바꿔 끼움) --- */
@@ -43,7 +44,7 @@ const live={
   howHtml:()=>'',
   tour(){},
   renderHome(){const fav=S.items.filter(i=>i.fav),bad=S.items.filter(i=>i.inf.err);
-    return pcCard()+(S.items.length?'':`<div class="card"><h3>시작하기</h3><div class="small muted" style="margin-bottom:12px">키워드를 등록하면 5분 안에 첫 순위를 조회하고, 매일 자동으로 기록해요.</div>
+    return pcCard()+(S.items.length?'':`<div class="card"><h3>시작하기</h3><div class="small muted" style="margin-bottom:12px">키워드를 등록하면 바로 조회하고, 플레이스는 매일 14시, 쇼핑은 4시간마다 자동으로 기록해요.</div>
         <div class="row"><button class="btn grow" onclick="addForm('place')">플레이스 등록</button><button class="btn sub grow" onclick="addForm('shop')">쇼핑 등록</button></div></div>`)
       +(bad.length?`<div class="card"><h3>확인이 필요한 키워드</h3>${bad.map(itemCard).join('')}</div>`:'')
       +(S.items.length?summaryCard():'')+(fav.length?`<div class="card"><h3><span style="color:#f5b400">★</span> 즐겨찾기</h3>${fav.map(itemCard).join('')}</div>`:'')},
@@ -80,18 +81,18 @@ const live={
       const add=kws.filter(k=>k.length<=50&&!S.items.some(i=>i.type===type&&i.keyword===k&&i.url===url));
       if(!add.length)return toast(kws.length?'이미 등록했거나 너무 긴 키워드예요':'키워드를 넣어주세요');
       if(S.items.length+add.length>LIMIT)return toast(`최대 ${LIMIT}개까지 등록해요. 지금 ${S.items.length}개라 ${Math.max(0,LIMIT-S.items.length)}개만 더 넣을 수 있어요`);
-      const ch={};add.forEach((keyword,n)=>ch['items/'+push(ref(db,'rfm/items')).key]={type,keyword,url,name:v('#fName'),group:cleanGroup(v('#fGroup')),created:Date.now()+n});
+      const ch={};add.forEach((keyword,n)=>{const id=push(ref(db,'rfm/items')).key;ch['items/'+id]={type,keyword,url,name:v('#fName'),group:cleanGroup(v('#fGroup')),created:Date.now()+n};ch['req/'+id]=Date.now()});
       e.target.disabled=true;
-      try{await update(ref(db,'rfm'),ch);closeSheet();toast(`${add.length}개를 등록했어요. 5분 안에 첫 순위를 조회해요.`)}
+      try{await update(ref(db,'rfm'),ch);closeSheet();toast(`${add.length}개를 등록했어요. 바로 조회할게요.`)}
       catch{e.target.disabled=false;toast('등록하지 못했어요. 잠시 후 다시 해주세요')}}},
   recheck(type){const its=S.items.filter(i=>i.type===type&&!RAW.req[i.id]);
     if(!its.length)return toast('이미 모두 조회 대기 중이에요');
     if(its.length>10&&!confirm(`${its.length}개를 다시 조회할까요? 네이버에 막히지 않게 천천히 조회해서 ${Math.ceil(its.length*6/60)}분쯤 걸려요.`))return;
-    save(Object.fromEntries(its.map(i=>['req/'+i.id,Date.now()])),'재조회를 요청했어요. 5분 안에 시작해요.')},
+    save(Object.fromEntries(its.map(i=>['req/'+i.id,Date.now()])),'재조회를 요청했어요. 바로 시작해요.')},
   openItem(id){const i=S.items.find(x=>x.id===id);if(!i)return;
     const rs=i.rec.filter(x=>x?.r).map(x=>x.r),x=i.last,st=state(i),url=naverUrl(i),won=v=>v?fmtN(v)+'원':'-',num=v=>v==null?'-':fmtN(v);
     const info=[['월 검색량',i.inf.at?`PC ${num(i.inf.pc)} · 모바일 ${num(i.inf.mo)}`:'-'],i.type==='place'?['카테고리',esc(i.inf.cat||'-')]:['판매처 · 가격',`${esc(i.inf.mall||'-')} · ${won(x?.pr)}`],['MID',esc(i.mid||'-')],['마지막 조회',i.inf.at?new Date(i.inf.at).toLocaleString('ko-KR'):'-']];
-    const rows=i.days.map((d,n)=>[d,i.rec[n]]).filter(r=>r[1]).reverse().map(([d,r])=>i.type==='place'?[d.slice(5),rankTxt(r),num(r.rv),num(r.bl),num(r.sv)]:[d.slice(5),rankTxt(r),num(r.rv),won(r.pr)]);
+    const rows=i.days.map((d,n)=>[d,i.rec[n]]).filter(r=>r[1]).reverse().map(([d,r])=>i.type==='place'?[d.slice(5),rankTxt(r),num(r.rv),num(r.bl),num(r.sv)]:[d.slice(5),rankTxt(r)+times(r),num(r.rv),won(r.pr)]);
     const sh=sheet(`<div class="row"><span class="tag ${i.type}">${TYPES[i.type].t}</span><span class="tag">${esc(i.group)}</span><span class="grow"></span><button class="iconbtn" id="dFav" aria-label="즐겨찾기" style="color:${i.fav?'#f5b400':'var(--sub)'}">${ic('star')}</button></div>
       <h2>${esc(i.keyword)}</h2><div class="muted small">${url?`<a class="lnk" href="${esc(url)}" target="_blank" rel="noopener">${esc(i.name)} ↗</a>`:esc(i.name)}</div>${st?`<div class="small up" style="margin-top:6px">${st}</div>`:''}
       <div class="stats" style="margin:14px 0">${[[rankTxt(x),'현재'],[dHtml(i.delta),'직전 대비'],[rs.length?Math.min(...rs)+'위':'-','30일 최고'],[num(x?.rv),'리뷰']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
@@ -109,7 +110,7 @@ const live={
     on('#dGoal','onchange',e=>set('goal',+e.target.value||null,'목표를 저장했어요'));
     on('#dGroup','onchange',e=>set('group',cleanGroup(e.target.value),'그룹을 저장했어요'));
     on('#dMemo','onchange',e=>set('memo',e.target.value.trim()||null,'메모를 저장했어요'));
-    on('#dRe','onclick',()=>{closeSheet();save({['req/'+id]:Date.now()},'재조회를 요청했어요. 5분 안에 조회해요.')});
+    on('#dRe','onclick',()=>{closeSheet();save({['req/'+id]:Date.now()},'재조회를 요청했어요. 바로 조회해요.')});
     on('#dDel','onclick',()=>{if(!confirm(`"${i.keyword}" 키워드를 삭제할까요? 지금까지의 순위 기록도 화면에서 사라져요.`))return;closeSheet();
       save({['items/'+id]:null,['info/'+id]:null,['done/'+id]:null,['req/'+id]:null},'삭제했어요')})},
   async exportSheet(type){const its=S.items.filter(i=>i.type===type);if(!its.length)return toast('내보낼 데이터가 없어요');
@@ -129,7 +130,7 @@ function start(){
   TREE.splice(0,TREE.length,...TREE.filter(g=>keep.includes(g.k)).map(g=>({...g,items:g.items.filter(x=>x.k===g.k)})));
   ALL.splice(0,ALL.length,...ALL.filter(x=>keep.includes(x.k)));
   Object.keys(MENUS).forEach(k=>k==='home'||keep.includes(k)||delete MENUS[k]);
-  Object.assign(CHECK_INFO,{place:'매일 14시부터 자동 기록 · 100위까지',shop:'매일 14시부터 자동 기록 · 보통 40~60위까지'});
+  Object.assign(CHECK_INFO,{place:'매일 14시 자동 조회 · 100위까지',shop:'4시간마다 자동 조회(0·4·8·12·16·20시 5분) · 보통 40~60위까지'});
   S={...S,items:[],schedules:[],inbox:[],shortcuts:[],plan:'biz',fab:false,menus:['home',...keep].map(k=>({k,on:true}))};
   document.documentElement.classList.add('live');document.documentElement.classList.remove('locked');$('#login')?.remove();
   const fail=()=>toast('데이터를 불러오지 못했어요. 새로고침해 주세요');
