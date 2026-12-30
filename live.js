@@ -1,7 +1,7 @@
 /* 실사용 모드: 로그인하면 index.html의 예시 데이터를 RTDB rfm/의 실제 순위로 바꾸고, 실제로 되는 메뉴(홈·플레이스·쇼핑·설정)만 남긴다.
    순위 조회는 알림 PC의 local_macro/Naver/랭포미 수집/collect.py가 함 — 이 화면은 등록·표시만.
    파일로 직접 열면(file:) 이 스크립트가 안 돌아 예전 기획 화면 그대로 보임
-   rfm/ items{type,keyword,url,name,group,memo,fav,goal,created} · info{name,cat,mall,mid,pc,mo,top,err,at} · ranks/{날짜}/{id}{r 순위(0=밖),d 확인한 끝 순위,rv,bl,sv,pr, t{HHMM: 순위} 쇼핑만} · req(조회 요청 — 수집 PC가 바로 받음) · done(마지막 조회 ms) · status */
+   rfm/ items{type,keyword,url,name,group,memo,fav,goal,created} · info{name,cat,mall,mid,pc,mo,top,err,at} · ranks/{날짜}/{id}{r 순위(0=밖),d 확인한 끝 순위,rv,bl,sv,pr, t{HHMM: 순위} 쇼핑만, x{r,d,at} 쇼핑 로그인 창 조회(deep.py)} · req(조회 요청 — 수집 PC가 바로 받음) · done(마지막 조회 ms) · status · deep{until,err}·deepreq·deepdone = deep.py(쇼핑 500위) */
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js';
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-auth.js';
 import {getDatabase,ref,query,orderByKey,startAt,onValue,update,push} from 'https://www.gstatic.com/firebasejs/10.10.0/firebase-database.js';
@@ -12,15 +12,16 @@ const auth=getAuth(app),db=getDatabase(app);
 const OWNER='admin@higherad.app',LIMIT=100; // LIMIT = collect.py LIMIT
 const URL_OK={place:/place\.naver\.com\/\w+\/\d+|map\.naver\.com\/\S*?place\/\d+|^https?:\/\/naver\.me\/\w+|^\d{5,}$/,
   shop:/(?:smartstore|brand)\.naver\.com\/[\w.-]+\/products\/\d+|shopping\.naver\.com\/(?:\w+\/)*catalog\/\d+|^\d{5,}$/};
-const RAW={items:{},info:{},req:{},ranks:{},status:null};
+const RAW={items:{},info:{},req:{},ranks:{},status:null,deep:{}};
 const kstDay=ms=>new Date(ms).toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'});
 const save=(changes,msg)=>update(ref(db,'rfm'),changes).then(()=>msg&&toast(msg)).catch(()=>toast('저장하지 못했어요. 잠시 후 다시 해주세요'));
 
 /* --- 데이터 → 화면 항목 --- */
+const withDeep=x=>x&&!x.r&&x.x?{...x,r:x.x.r,d:x.x.d}:x; // 기본 조회에 없으면 로그인 창으로 찾은 순위
 function build(){
   const days=Array.from({length:30},(_,i)=>kstDay(Date.now()-864e5*(29-i)));
   S.items=Object.entries(RAW.items).map(([id,v])=>{
-    const inf=RAW.info[id]||{},rec=days.map(d=>RAW.ranks[d]?.[id]),seen=rec.filter(Boolean),[a,b]=[seen.at(-2),seen.at(-1)];
+    const inf=RAW.info[id]||{},rec=days.map(d=>withDeep(RAW.ranks[d]?.[id])),seen=rec.filter(Boolean),[a,b]=[seen.at(-2),seen.at(-1)];
     // 밖으로 나갔어도 오늘 확인한 범위가 어제 순위보다 얕으면 떨어진 것인지 알 수 없어 변동 없음으로 둠
     const d=!a||!b||!a.r?0:b.r?a.r-b.r:b.d>=a.r?-999:0;
     return {...v,id,days,rec,last:b,inf,delta:d,name:inf.name||v.name||'이름 확인 전 ('+(v.url.match(/\d+(?=\D*$)/)||[v.url])[0]+')',group:v.group||'기본',memo:v.memo||'',
@@ -30,6 +31,7 @@ function refresh(){build();
   render()}
 const rankTxt=x=>x?x.r?x.r+'위':x.d+'위 밖':'-';
 const times=x=>{const t=Object.entries(x.t||{}).sort();return t.length>1?`<div class="tiny muted">${t.map(([h,r])=>`${esc(h.slice(0,2)+':'+h.slice(2))} ${r?+r+'위':'밖'}`).join('<br>')}</div>`:''}; // 쇼핑: 그날 조회한 시각마다
+const asks=i=>[['req/'+i.id,Date.now()],...(i.type==='shop'&&i.last&&!RAW.ranks[i.days.at(-1)]?.[i.id]?.r?[['deepreq/'+i.id,Date.now()]]:[])]; // 기본 범위 밖인 쇼핑은 깊은 조회도 함께
 const state=i=>RAW.req[i.id]?'조회 대기 중':i.inf.err?esc(i.inf.err):i.last?'':'첫 조회 대기 중';
 const naverUrl=i=>i.type==='place'?(/^\d+$/.test(i.mid)?'https://m.place.naver.com/place/'+i.mid:''):/^https:\/\//.test(i.url)?i.url:'';
 function pcState(){const s=RAW.status,min=s?.at?Math.floor((Date.now()-s.at)/6e4):null;
@@ -37,7 +39,8 @@ function pcState(){const s=RAW.status,min=s?.at?Math.floor((Date.now()-s.at)/6e4
   if(min>20)return ['up',`수집 PC가 ${min>=1440?Math.floor(min/1440)+'일':min>=60?Math.floor(min/60)+'시간':min+'분'}째 응답이 없어요. 알림 PC가 켜져 있는지 확인해 주세요`];
   if(s.until>Date.now())return ['up',`${esc(s.err)} (${new Date(s.until).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'})} 이후)`];
   return ['',s.left?`조회 중 · ${s.left}개 남음`:'정상']}
-const pcCard=()=>{const [c,t]=pcState();return `<div class="card"><div class="row small"><b style="flex:none">수집 PC</b><span class="grow ${c}">${t}</span><span class="muted" style="flex:none">${S.items.length} / ${LIMIT}개</span></div></div>`};
+const deepCard=()=>RAW.deep.until>Date.now()?`<div class="row small" style="margin-top:8px"><b style="flex:none">쇼핑 500위</b><span class="grow up">${esc(RAW.deep.err)}. 오늘은 멈추고 내일 다시 해요. 알림 PC의 크롤 창을 확인해 주세요</span></div>`:'';
+const pcCard=()=>{const [c,t]=pcState();return `<div class="card"><div class="row small"><b style="flex:none">수집 PC</b><span class="grow ${c}">${t}</span><span class="muted" style="flex:none">${S.items.length} / ${LIMIT}개</span></div>${deepCard()}</div>`};
 
 /* --- 화면(같은 이름의 index.html 함수를 바꿔 끼움) --- */
 const live={
@@ -51,7 +54,7 @@ const live={
   renderMore:()=>pcCard()+`<div class="card"><h3>설정</h3>
       <button class="listlink" onclick="cycleTheme()"><span class="grow">화면 테마</span><span class="small muted">${{auto:'시스템',light:'라이트',dark:'다크'}[S.theme]}</span></button>
       <button class="listlink" onclick="rfmLogout()"><span class="grow">로그아웃</span><span class="small muted">admin</span></button></div>
-    <div class="small muted" style="padding:0 4px;line-height:1.7">플레이스는 300위까지, 쇼핑은 네이버 모바일 검색에 나오는 만큼(보통 40~60위) 확인해요. 범위를 벗어나면 "40위 밖"처럼 확인한 끝 순위를 보여줘요.</div>`,
+    <div class="small muted" style="padding:0 4px;line-height:1.7">플레이스는 300위까지, 쇼핑은 4시간마다 보통 40~60위까지, 거기 없으면 하루 한 번 500위까지 확인해요. 범위를 벗어나면 "40위 밖"처럼 확인한 끝 순위를 보여줘요.</div>`,
   itemCard(i){const st=state(i),x=i.last;
     return `<div class="item" onclick="openItem('${i.id}')"><div class="rk">${x?.r?`<b>${x.r}</b><small>위</small>`:`<span class="out">${x?x.d+'위<br>밖':'-'}</span>`}</div>
       <div class="grow" style="min-width:0"><div class="kw">${i.fav?'<span style="color:#f5b400">★</span> ':''}${esc(i.keyword)}</div>
@@ -88,7 +91,7 @@ const live={
   recheck(type){const its=S.items.filter(i=>i.type===type&&!RAW.req[i.id]);
     if(!its.length)return toast('이미 모두 조회 대기 중이에요');
     if(its.length>10&&!confirm(`${its.length}개를 다시 조회할까요? 네이버에 막히지 않게 천천히 조회해서 ${Math.ceil(its.length*6/60)}분쯤 걸려요.`))return;
-    save(Object.fromEntries(its.map(i=>['req/'+i.id,Date.now()])),'재조회를 요청했어요. 바로 시작해요.')},
+    save(Object.fromEntries(its.flatMap(i=>asks(i))),'재조회를 요청했어요. 바로 시작해요.')},
   openItem(id){const i=S.items.find(x=>x.id===id);if(!i)return;
     const rs=i.rec.filter(x=>x?.r).map(x=>x.r),x=i.last,st=state(i),url=naverUrl(i),won=v=>v?fmtN(v)+'원':'-',num=v=>v==null?'-':fmtN(v);
     const info=[['월 검색량',i.inf.at?`PC ${num(i.inf.pc)} · 모바일 ${num(i.inf.mo)}`:'-'],i.type==='place'?['카테고리',esc(i.inf.cat||'-')]:['판매처 · 가격',`${esc(i.inf.mall||'-')} · ${won(x?.pr)}`],['MID',esc(i.mid||'-')],['마지막 조회',i.inf.at?new Date(i.inf.at).toLocaleString('ko-KR'):'-']];
@@ -110,9 +113,9 @@ const live={
     on('#dGoal','onchange',e=>set('goal',+e.target.value||null,'목표를 저장했어요'));
     on('#dGroup','onchange',e=>set('group',cleanGroup(e.target.value),'그룹을 저장했어요'));
     on('#dMemo','onchange',e=>set('memo',e.target.value.trim()||null,'메모를 저장했어요'));
-    on('#dRe','onclick',()=>{closeSheet();save({['req/'+id]:Date.now()},'재조회를 요청했어요. 바로 조회해요.')});
+    on('#dRe','onclick',()=>{closeSheet();save(Object.fromEntries(asks(i)),'재조회를 요청했어요. 바로 조회해요.')});
     on('#dDel','onclick',()=>{if(!confirm(`"${i.keyword}" 키워드를 삭제할까요? 지금까지의 순위 기록도 화면에서 사라져요.`))return;closeSheet();
-      save({['items/'+id]:null,['info/'+id]:null,['done/'+id]:null,['req/'+id]:null},'삭제했어요')})},
+      save({['items/'+id]:null,['info/'+id]:null,['done/'+id]:null,['req/'+id]:null,['deepreq/'+id]:null,['deepdone/'+id]:null},'삭제했어요')})},
   async exportSheet(type){const its=S.items.filter(i=>i.type===type);if(!its.length)return toast('내보낼 데이터가 없어요');
     const days=its[0].days.filter(d=>its.some(i=>i.rec[i.days.indexOf(d)])).reverse();
     try{const X=await loadXlsx(),wb=X.utils.book_new();
@@ -130,11 +133,11 @@ function start(){
   TREE.splice(0,TREE.length,...TREE.filter(g=>keep.includes(g.k)).map(g=>({...g,items:g.items.filter(x=>x.k===g.k)})));
   ALL.splice(0,ALL.length,...ALL.filter(x=>keep.includes(x.k)));
   Object.keys(MENUS).forEach(k=>k==='home'||keep.includes(k)||delete MENUS[k]);
-  Object.assign(CHECK_INFO,{place:'매일 14시 자동 조회 · 300위까지',shop:'4시간마다 자동 조회(0·4·8·12·16·20시 5분) · 보통 40~60위까지'});
+  Object.assign(CHECK_INFO,{place:'매일 14시 자동 조회 · 300위까지',shop:'4시간마다 자동 조회(0·4·8·12·16·20시 5분) · 없으면 하루 한 번 500위까지'});
   S={...S,items:[],schedules:[],inbox:[],shortcuts:[],plan:'biz',fab:false,menus:['home',...keep].map(k=>({k,on:true}))};
   document.documentElement.classList.add('live');document.documentElement.classList.remove('locked');$('#login')?.remove();
   const fail=()=>toast('데이터를 불러오지 못했어요. 새로고침해 주세요');
-  for(const k of ['items','info','req','status'])onValue(ref(db,'rfm/'+k),s=>{RAW[k]=s.val()||(k==='status'?null:{});refresh()},fail);
+  for(const k of ['items','info','req','status','deep'])onValue(ref(db,'rfm/'+k),s=>{RAW[k]=s.val()||(k==='status'?null:{});refresh()},fail);
   onValue(query(ref(db,'rfm/ranks'),orderByKey(),startAt(kstDay(Date.now()-864e5*30))),s=>{RAW.ranks=s.val()||{};refresh()},fail);
   setInterval(refresh,6e4); // 수집 PC 응답 시간·날짜 바뀜 반영
 }
