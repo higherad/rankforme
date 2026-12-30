@@ -49,7 +49,7 @@ const FILTERS=[['all','전체',()=>true],['down','하락',i=>i.delta<0],['up','�
 const rk=i=>i.last?.r||9999,SORTS={drop:['하락 먼저',(a,b)=>(b.delta<0)-(a.delta<0)||(b.delta>0)-(a.delta>0)||rk(a)-rk(b)],rank:['순위 높은순',(a,b)=>rk(a)-rk(b)],
   delta:['변동 큰순',(a,b)=>Math.abs(b.delta)-Math.abs(a.delta)],volume:['검색량순',(a,b)=>b.volume-a.volume],new:['최근 등록순',(a,b)=>b.created-a.created]};
 const md=d=>+d.slice(5,7)+'/'+ +d.slice(8),num=v=>v==null?'-':fmtN(v),won=v=>v?fmtN(v)+'원':'-';
-const chg=d=>d===OUT?'<span class="down">▼ 이탈</span>':d===IN?'<span class="up">▲ 진입</span>':d>0?`<span class="up">▲ ${d}</span>`:d<0?`<span class="down">▼ ${-d}</span>`:'<span class="muted">그대로</span>';
+const chg=d=>d===OUT?'<span class="down">▼ 이탈</span>':d===IN?'<span class="up">▲ 진입</span>':d>0?`<span class="up">▲ ${d}</span>`:d<0?`<span class="down">▼ ${-d}</span>`:'<span class="muted">-</span>';
 const big=x=>`<span class="big ${!x?.r?'o':x.r<=10?'t':''}">${x?x.r||x.d+'위<br>밖':'-'}</span>`;
 const btns=(list,on,key,fn)=>list.map(([k,l])=>`<button class="tab ${k===on?'on':''}" data-f="${key+k}" aria-pressed="${k===on}" onclick="${fn}('${k}')">${l}</button>`).join('');
 const cell=(x,p)=>{const m=move(p,x);return `<td class="c"><i class="${m>0?'u':m<0?'d':''}${Math.abs(m)>=3?' hi':''}">${x?x.r||`<span title="${x.d}위까지 확인">밖</span>`:'-'}</i></td>`};
@@ -69,10 +69,10 @@ const shown=t=>{const f=FILTERS.find(x=>x[0]===V.f)[2],q=V.q.replace(/\s/g,'');
 
 function listHtml(t,sel){const its=shown(t);
   if(!its.length)return '<p class="muted">조건에 맞는 키워드가 없어요. 검색어를 지우거나 전체를 눌러 보세요.</p>';
-  if(phone.matches)return its.map(i=>`<button class="m" data-f="k${i.id}" onclick="openItem('${i.id}')">${big(i.last)}<span class="kwb"><b>${i.fav?'★ ':''}${esc(i.keyword)}</b><span>${state(i)||esc(i.name)}</span></span>${spark(i)}<span class="rt">${i.last?chg(i.delta):'-'}</span></button>`).join('');
+  if(phone.matches)return its.map(i=>`<button class="m" data-f="k${i.id}" onclick="openItem('${i.id}')">${big(i.last)}<span class="kwb"><b>${i.fav?'★ ':''}${esc(i.keyword)}</b><span>${state(i)||esc(i.name)}</span></span>${spark(i)}<span class="rt">${chg(i.delta)}</span></button>`).join('');
   const idx=Array.from({length:V.span-1},(_,n)=>28-n);
   return `<div class="tbl" data-s="list"><table><thead><tr><th scope="col">키워드</th><th scope="col">현재</th><th scope="col">변동</th>${idx.map(j=>`<th scope="col" class="c">${md(its[0].days[j])}</th>`).join('')}</tr></thead>
-    <tbody>${its.map(i=>`<tr class="${i.id===sel?'on':''}" onclick="openItem('${i.id}')"><th scope="row">${kwBtn(i,state(i)||esc(i.name))}</th><td>${big(i.last)}</td><td>${i.last?chg(i.delta):'-'}</td>${idx.map(j=>cell(i.rec[j],i.rec[j-1])).join('')}</tr>`).join('')}</tbody></table></div>
+    <tbody>${its.map(i=>`<tr class="${i.id===sel?'on':''}" onclick="openItem('${i.id}')"><th scope="row">${kwBtn(i,state(i)||esc(i.name))}</th><td>${big(i.last)}</td><td>${chg(i.delta)}</td>${idx.map(j=>cell(i.rec[j],i.rec[j-1])).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="hint">빨강은 전날보다 오른 날, 파랑은 떨어진 날이고, 3계단 이상 움직이면 칸을 칠해요. 밖은 확인한 순위 안에 없던 날, -는 기록이 없는 날이에요.</p>`}
 
 function detailHtml(i){const x=i.last,st=state(i),url=naverUrl(i),[c,t]=say(i),rs=i.rec.filter(r=>r?.r).map(r=>r.r),place=i.type==='place';
